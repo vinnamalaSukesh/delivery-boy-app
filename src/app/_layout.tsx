@@ -1,15 +1,19 @@
-
+import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { Text } from 'react-native';
+import { Stack } from 'expo-router';
 import '@/global.css';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSessionStore } from '@/store/session';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  return (
-    <SafeAreaView>
-      <Text>test</Text>
-    </SafeAreaView>
-  );
+export default function RootLayout() {
+  const hasHydrated = useSessionStore((state) => state.hasHydrated);
+
+  useEffect(() => {
+    if (hasHydrated) {
+      SplashScreen.hideAsync();
+    }
+  }, [hasHydrated]);
+
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
