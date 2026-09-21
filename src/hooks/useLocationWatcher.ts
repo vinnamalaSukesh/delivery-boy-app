@@ -14,7 +14,10 @@ import * as Location from 'expo-location';
 export function useLocationWatcher(enabled: boolean, onLocation: (lat: number, lng: number) => void) {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const onLocationRef = useRef(onLocation);
-  onLocationRef.current = onLocation;
+
+  useEffect(() => {
+    onLocationRef.current = onLocation;
+  }, [onLocation]);
 
   useEffect(() => {
     if (!enabled) return;

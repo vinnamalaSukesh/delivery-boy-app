@@ -58,7 +58,7 @@ export default function HomeScreen() {
     if (ready && activeOrder) {
       router.replace('/delivery/active');
     }
-  }, [ready, activeOrder]);
+  }, [ready, activeOrder, router]);
 
   if (!hasHydrated) {
     return (
