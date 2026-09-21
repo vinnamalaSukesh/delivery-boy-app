@@ -26,6 +26,17 @@ export default function RegisterScreen() {
 
   const isComplete = FIELDS.every((field) => (form[field.key] ?? '').trim().length > 0);
 
+  const fillTestData = () => {
+    setForm({
+      name: 'Ravi Kumar',
+      city: 'Bengaluru',
+      vehicle_type: 'Bike',
+      vehicle_number: 'KA01AB1234',
+      driving_license: 'https://example.com/uploads/dl_ravi.jpg',
+      driving_liscence_number: 'KA0120210001234',
+    });
+  };
+
   const submit = async () => {
     if (!phone) return;
     setError(null);
@@ -58,6 +69,12 @@ export default function RegisterScreen() {
     <SafeAreaView className="flex-1">
       <ScrollView className="flex-1 px-6 pt-6" contentContainerStyle={{ paddingBottom: 32 }}>
         <Text className="mb-6 text-2xl font-bold">Complete your profile</Text>
+
+        {__DEV__ ? (
+          <TouchableOpacity className="mb-4 rounded-lg border border-dashed border-gray-400 py-2" onPress={fillTestData}>
+            <Text className="text-center text-sm font-semibold text-gray-600">Fill test data</Text>
+          </TouchableOpacity>
+        ) : null}
 
         {FIELDS.map((field) => (
           <TextInput
