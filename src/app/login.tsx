@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiRequest, ApiError } from '@/lib/api';
+import { apiRequest, ApiError, BASE_URL } from '@/lib/api';
 import { useSessionStore } from '@/store/session';
 import type { SendOtpResponse, VerifyOtpResponse } from '@/types/auth';
 
@@ -17,19 +17,39 @@ export default function LoginScreen() {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [debugInfo, setDebugInfo] = useState<string | null>(null);
+
+  const describeFailure = (path: string, body: unknown, err: unknown) => {
+    const lines = [
+      `URL: POST ${BASE_URL}${path}`,
+      `Payload: ${JSON.stringify(body)}`,
+    ];
+    if (err instanceof ApiError) {
+      lines.push(`HTTP status: ${err.status}`, `Server message: ${err.message}`);
+    } else if (err instanceof Error) {
+      lines.push(`Error type: ${err.name}`, `Error message: ${err.message}`);
+      if (err.stack) lines.push(`Stack: ${err.stack}`);
+    } else {
+      lines.push(`Unknown error: ${String(err)}`);
+    }
+    return lines.join('\n');
+  };
 
   const sendOtp = async () => {
     setError(null);
+    setDebugInfo(null);
     setLoading(true);
+    const body = { phone_number: phone };
     try {
-      const res = await apiRequest<SendOtpResponse>('/auth/send-otp', {
+      await apiRequest<SendOtpResponse>('/auth/send-otp', {
         method: 'POST',
-        body: { phone_number: phone },
+        body,
       });
-      
+
       setStep('OTP');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to send OTP');
+      setDebugInfo(describeFailure('/auth/send-otp', body, err));
     } finally {
       setLoading(false);
     }
@@ -37,11 +57,13 @@ export default function LoginScreen() {
 
   const verifyOtp = async () => {
     setError(null);
+    setDebugInfo(null);
     setLoading(true);
+    const body = { phone_number: phone, otp_code: otp };
     try {
       const data = await apiRequest<VerifyOtpResponse>('/auth/delivery/verify-otp', {
         method: 'POST',
-        body: { phone_number: phone, otp_code: otp },
+        body,
       });
       setSession({
         accessToken: data.access_token,
@@ -53,6 +75,7 @@ export default function LoginScreen() {
       router.replace(data.needs_registration ? '/register' : '/');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to verify OTP');
+      setDebugInfo(describeFailure('/auth/delivery/verify-otp', body, err));
     } finally {
       setLoading(false);
     }
@@ -106,6 +129,11 @@ export default function LoginScreen() {
       )}
 
       {error ? <Text className="mt-4 text-center text-sm text-red-600">{error}</Text> : null}
+      {debugInfo ? (
+        <Text selectable className="mt-2 rounded-lg bg-gray-100 p-3 text-xs text-gray-700">
+          {debugInfo}
+        </Text>
+      ) : null}
     </SafeAreaView>
   );
 }

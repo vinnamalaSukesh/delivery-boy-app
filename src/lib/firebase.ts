@@ -67,10 +67,20 @@ export async function signOutOfFirebase() {
   await signOut(auth);
 }
 
-export function watchOffers(partnerId: string, callback: (offers: Record<string, unknown> | null) => void): Unsubscribe {
-  return onValue(ref(getFirebaseDb(), `/delivery_offers/${partnerId}`), (snapshot) => {
-    callback(snapshot.val());
-  });
+export function watchOffers(
+  partnerId: string,
+  callback: (offers: Record<string, unknown> | null) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(getFirebaseDb(), `/delivery_offers/${partnerId}`),
+    (snapshot) => {
+      callback(snapshot.val());
+    },
+    (error) => {
+      onError?.(error);
+    },
+  );
 }
 
 export function writeTrackingLocation(restaurantOrderId: string, lat: number, lng: number) {

@@ -1,11 +1,22 @@
 import { apiRequest } from '@/lib/api';
 import type {
   AcceptOfferResponse,
+  ActiveDelivery,
   FirebaseTokenResponse,
   LocationPingResponse,
   PartnerStatusPayload,
   StatusUpdateResponse,
 } from '@/types/delivery';
+
+// Source of truth for "do I have an active delivery" - called on every app
+// load instead of trusting any locally-persisted state, which can silently
+// drift from the server (reassigned, cancelled, reset elsewhere).
+export function getActiveOrder() {
+  return apiRequest<{ active_order: ActiveDelivery | null }>('/delivery/active-order', {
+    method: 'GET',
+    auth: true,
+  });
+}
 
 export function updatePartnerStatus(payload: PartnerStatusPayload) {
   return apiRequest<StatusUpdateResponse>('/delivery/status', { method: 'PUT', body: payload, auth: true });
@@ -28,6 +39,13 @@ export function acceptOffer(restaurantOrderId: string) {
 
 export function rejectOffer(restaurantOrderId: string) {
   return apiRequest<{ message: string }>(`/delivery/orders/${restaurantOrderId}/reject`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function cancelAcceptedDelivery(restaurantOrderId: string) {
+  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${restaurantOrderId}/cancel`, {
     method: 'POST',
     auth: true,
   });

@@ -4,9 +4,8 @@ import * as Location from 'expo-location';
 /**
  * Foreground-only location watcher: reports a (lat, lng) update roughly every
  * 5s / 10m of movement while `enabled` is true. Stops as soon as `enabled`
- * flips to false (e.g. going offline, or an order moving from "assigned" to
- * "busy" territory where pings should go to Firebase instead - see the two
- * call sites in index.tsx and delivery/active.tsx).
+ * flips to false (e.g. test mode is on, so this is disabled in favor of a
+ * manually-entered coordinate - see (tabs)/index.tsx).
  *
  * This does not track in the background (app killed/minimized) - that needs
  * a custom dev client with expo-task-manager, out of scope for now.
