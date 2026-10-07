@@ -18,10 +18,12 @@ import {
 import { isFirebaseConfigured, signInToFirebase, watchOffers, writeTrackingLocation } from '@/lib/firebase';
 import { useLocationWatcher } from '@/hooks/useLocationWatcher';
 import { useRouteTracking } from '@/hooks/useRouteTracking';
+import { useNavigationProgress } from '@/hooks/useNavigationProgress';
 import { ApiError } from '@/lib/api';
 import OfferSheet from '@/components/OfferSheet';
 import HomeMap from '@/components/HomeMap';
 import ActiveDeliveryMap, { MapPoint } from '@/components/ActiveDeliveryMap';
+import NavigationBanner from '@/components/NavigationBanner';
 import type { DeliveryOffer } from '@/types/delivery';
 
 const TRAIL_MAX_POINTS = 50;
@@ -63,6 +65,12 @@ export default function HomeScreen() {
   // disrupts whichever location source (real GPS or test) you were using.
   const [actionLoading, setActionLoading] = useState(false);
   const [otp, setOtp] = useState('');
+  // Navigation belongs to one leg of one delivery: it's keyed by order + stage,
+  // so it switches itself off when the order ends or the destination changes
+  // (pickup -> drop) and the driver explicitly starts the next leg.
+  const [navigatingLeg, setNavigatingLeg] = useState<string | null>(null);
+  const legKey = activeOrder ? `${activeOrder.restaurant_order_id}:${activeOrder.stage}` : null;
+  const navigating = legKey !== null && navigatingLeg === legKey;
 
   const currentLocation = testMode ? testLocation : myLocation;
 
@@ -157,7 +165,9 @@ export default function HomeScreen() {
       : null;
   const destination = activeOrder?.stage === 'assigned' ? pickupPoint : dropPoint ?? pickupPoint;
   const otherPoint = activeOrder?.stage === 'assigned' ? dropPoint : pickupPoint;
-  const { routePoints } = useRouteTracking(currentLocation, destination, Boolean(activeOrder));
+  const { routePoints, route } = useRouteTracking(currentLocation, destination, Boolean(activeOrder), navigating);
+  const progress = useNavigationProgress(route, currentLocation, destination, navigating);
+
 
   const toggleOnline = async (next: boolean) => {
     setError(null);
@@ -297,12 +307,21 @@ export default function HomeScreen() {
           destination={destination}
           otherPoint={otherPoint}
           routePoints={routePoints}
+          navigating={navigating}
         />
       ) : (
         <HomeMap location={currentLocation} trail={testMode ? [] : trail} />
       )}
 
-      {/* Top-right test-mode toggle */}
+      {activeOrder && navigating ? (
+        <NavigationBanner
+          progress={progress}
+          destinationTitle={destination.title}
+          loading={!route}
+          onStop={() => setNavigatingLeg(null)}
+        />
+      ) : (
+      /* Top-right test-mode toggle */
       <SafeAreaView className="absolute right-0 top-0 px-4 pt-2">
         <View className="flex-row items-center gap-2 rounded-full bg-white/95 px-3 py-2 shadow">
           <Text className="text-sm font-medium text-gray-700">Test</Text>
@@ -314,6 +333,7 @@ export default function HomeScreen() {
           )}
         </View>
       </SafeAreaView>
+      )}
 
       {/* Bottom panel: idle status, or the active delivery's details/actions */}
       <SafeAreaView className="absolute bottom-0 w-full px-4 pb-2">
@@ -327,9 +347,19 @@ export default function HomeScreen() {
               <Text className="text-xs text-gray-600">Pickup: {activeOrder.pickup.address}</Text>
               <Text className="text-xs text-gray-600">Drop: {activeOrder.drop.address}</Text>
 
-              <Pressable className="rounded-lg border border-blue-500 py-2" onPress={openNavigation}>
-                <Text className="text-center font-semibold text-blue-600">Navigate to {destination.title}</Text>
-              </Pressable>
+              <View className="flex-row gap-2">
+                <Pressable
+                  className={`flex-1 rounded-lg py-2 ${navigating ? 'border border-blue-500' : 'bg-blue-600'}`}
+                  onPress={() => setNavigatingLeg(navigating ? null : legKey)}
+                >
+                  <Text className={`text-center font-semibold ${navigating ? 'text-blue-600' : 'text-white'}`}>
+                    {navigating ? 'Stop navigation' : `Start navigation to ${destination.title}`}
+                  </Text>
+                </Pressable>
+                <Pressable className="rounded-lg border border-gray-300 px-3 py-2" onPress={openNavigation}>
+                  <Ionicons name="open-outline" size={20} color="#374151" />
+                </Pressable>
+              </View>
 
               {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
 

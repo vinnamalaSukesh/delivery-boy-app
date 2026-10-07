@@ -44,3 +44,28 @@ export function distanceToRouteMeters(point: LatLng, routePoints: LatLng[]): num
   }
   return min;
 }
+
+export function distanceMeters(a: LatLng, b: LatLng): number {
+  const { x, y } = toLocalMeters(a, b);
+  return Math.hypot(x, y);
+}
+
+// Distance left along the route polyline: from the point's nearest position on
+// the path to the end of it.
+export function remainingRouteMeters(point: LatLng, routePoints: LatLng[]): number {
+  if (routePoints.length < 2) return 0;
+  let bestIndex = 0;
+  let bestDistance = Infinity;
+  for (let i = 0; i < routePoints.length - 1; i++) {
+    const d = distanceToSegmentMeters(point, routePoints[i], routePoints[i + 1]);
+    if (d < bestDistance) {
+      bestDistance = d;
+      bestIndex = i;
+    }
+  }
+  let total = distanceMeters(point, routePoints[bestIndex + 1]);
+  for (let i = bestIndex + 1; i < routePoints.length - 1; i++) {
+    total += distanceMeters(routePoints[i], routePoints[i + 1]);
+  }
+  return total;
+}

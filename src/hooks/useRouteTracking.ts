@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchRoute } from '@/lib/googleRoutes';
+import { fetchRoute, type RouteResult } from '@/lib/googleRoutes';
 import { distanceToRouteMeters, type LatLng } from '@/lib/routeMatching';
 
 const GOOGLE_MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
@@ -22,8 +22,16 @@ const MIN_REROUTE_INTERVAL_MS = 15000;
 // conditionally) while there's no real destination yet to route to - e.g.
 // the home screen before an offer's been accepted, where firing Compute
 // Routes calls toward a placeholder destination would be pointless.
-export function useRouteTracking(currentLocation: LatLng | null, destination: LatLng, enabled: boolean = true) {
-  const [routePoints, setRoutePoints] = useState<LatLng[] | null>(null);
+// `navigating` turns rerouting on regardless of EXPO_PUBLIC_ALLOW_REROUTING -
+// in turn-by-turn mode a driver who misses a turn needs a fresh route.
+export function useRouteTracking(
+  currentLocation: LatLng | null,
+  destination: LatLng,
+  enabled: boolean = true,
+  navigating: boolean = false
+) {
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const routePoints = route?.points ?? null;
   const offRouteStreak = useRef(0);
   const lastRerouteAt = useRef(0);
   const fetchingRef = useRef(false);
@@ -35,9 +43,9 @@ export function useRouteTracking(currentLocation: LatLng | null, destination: La
     fetchingRef.current = true;
     lastRerouteAt.current = Date.now();
     try {
-      const route = await fetchRoute(origin, destination, GOOGLE_MAPS_API_KEY);
-      if (route) {
-        setRoutePoints(route.points);
+      const next = await fetchRoute(origin, destination, GOOGLE_MAPS_API_KEY);
+      if (next) {
+        setRoute(next);
         offRouteStreak.current = 0;
       }
     } finally {
@@ -49,13 +57,13 @@ export function useRouteTracking(currentLocation: LatLng | null, destination: La
   useEffect(() => {
     if (!enabled) {
       lastDestinationKey.current = null;
-      setRoutePoints(null);
+      setRoute(null);
       return;
     }
     if (!currentLocation) return;
     if (lastDestinationKey.current === destinationKey) return;
     lastDestinationKey.current = destinationKey;
-    setRoutePoints(null);
+    setRoute(null);
     requestRoute(currentLocation);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, destinationKey, Boolean(currentLocation)]);
@@ -70,11 +78,11 @@ export function useRouteTracking(currentLocation: LatLng | null, destination: La
     const debounced = offRouteStreak.current >= OFF_ROUTE_CONSECUTIVE_PINGS;
     const cooledDown = Date.now() - lastRerouteAt.current > MIN_REROUTE_INTERVAL_MS;
 
-    if (ALLOW_REROUTING && debounced && cooledDown) {
+    if ((ALLOW_REROUTING || navigating) && debounced && cooledDown) {
       requestRoute(currentLocation);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLocation?.lat, currentLocation?.lng, routePoints]);
 
-  return { routePoints };
+  return { routePoints, route };
 }

@@ -14,6 +14,9 @@ type Props = {
   // back to a straight line to the destination while it's loading or if the
   // routing call fails.
   routePoints?: { lat: number; lng: number }[] | null;
+  // Turn-by-turn mode: the camera stays close on the partner and turns to
+  // face the direction of travel instead of showing the whole route.
+  navigating?: boolean;
 };
 
 function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPartner: { lat: number; lng: number } | null): string {
@@ -30,6 +33,8 @@ function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPa
       const destination = ${JSON.stringify(destination)};
       const otherPoint = ${otherPoint ? JSON.stringify(otherPoint) : 'null'};
       let map, partnerMarker, routeLine;
+      let navigating = false;
+      let lastPos = null;
 
       function fitAll() {
         const bounds = new google.maps.LatLngBounds();
@@ -68,13 +73,36 @@ function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPa
           partnerMarker.setPosition(pos);
           map.panTo(pos);
         }
+        if (navigating) followPartner(pos);
+        lastPos = pos;
         if (!routeLine.getPath().getLength()) {
           routeLine.setPath([pos, destination]);
         }
       }
 
+      function bearing(a, b) {
+        const toRad = Math.PI / 180;
+        const dLng = (b.lng - a.lng) * toRad;
+        const y = Math.sin(dLng) * Math.cos(b.lat * toRad);
+        const x = Math.cos(a.lat * toRad) * Math.sin(b.lat * toRad) -
+          Math.sin(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.cos(dLng);
+        return (Math.atan2(y, x) / toRad + 360) % 360;
+      }
+
+      // Close-up, heading-up camera. setHeading/setTilt only take effect on a
+      // vector map (see mapId below); on a raster map they're ignored, which
+      // just leaves a north-up follow view.
+      function followPartner(pos) {
+        if (map.getZoom() < 17) map.setZoom(17);
+        if (lastPos && Math.abs(pos.lat - lastPos.lat) + Math.abs(pos.lng - lastPos.lng) > 0.00004) {
+          try { map.setHeading(bearing(lastPos, pos)); map.setTilt(45); } catch (e) {}
+        }
+        map.setCenter(pos);
+      }
+
       function applyRouteUpdate(path) {
         routeLine.setPath(path);
+        if (navigating) return;
         const bounds = new google.maps.LatLngBounds();
         path.forEach(function (p) { bounds.extend(p); });
         bounds.extend(destination);
@@ -87,6 +115,7 @@ function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPa
         map = new google.maps.Map(document.getElementById('map'), {
           center: initialPartner || destination,
           zoom: 14,
+          mapId: 'DEMO_MAP_ID',
           disableDefaultUI: true,
         });
 
@@ -142,6 +171,18 @@ function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPa
         applyPartnerUpdate(lat, lng);
       };
 
+      // Switches between the overview (fit whole route) and the follow camera.
+      window.setNavigating = function(on) {
+        navigating = on;
+        if (!map) return;
+        if (on) {
+          if (lastPos) followPartner(lastPos);
+        } else {
+          try { map.setHeading(0); map.setTilt(0); } catch (e) {}
+          fitAll();
+        }
+      };
+
       // Called whenever a real route arrives - the first fetch, a stage
       // change, or a reroute after drifting off the current path.
       window.updateRoute = function(path) {
@@ -157,7 +198,7 @@ function buildHtml(destination: MapPoint, otherPoint: MapPoint | null, initialPa
 </html>`;
 }
 
-export default function ActiveDeliveryMap({ partnerLocation, destination, otherPoint, routePoints }: Props) {
+export default function ActiveDeliveryMap({ partnerLocation, destination, otherPoint, routePoints, navigating = false }: Props) {
   const webviewRef = useRef<WebView>(null);
   const loadedRef = useRef(false);
 
@@ -196,6 +237,11 @@ export default function ActiveDeliveryMap({ partnerLocation, destination, otherP
     );
   }, [routePoints]);
 
+  useEffect(() => {
+    if (!loadedRef.current) return;
+    webviewRef.current?.injectJavaScript(`window.setNavigating && window.setNavigating(${navigating}); true;`);
+  }, [navigating]);
+
   if (!GOOGLE_MAPS_API_KEY) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-100">
@@ -213,6 +259,7 @@ export default function ActiveDeliveryMap({ partnerLocation, destination, otherP
       style={{ flex: 1 }}
       onLoadEnd={() => {
         loadedRef.current = true;
+        webviewRef.current?.injectJavaScript(`window.setNavigating && window.setNavigating(${navigating}); true;`);
         const route = routePointsRef.current;
         if (route && route.length >= 2) {
           webviewRef.current?.injectJavaScript(`window.updateRoute && window.updateRoute(${JSON.stringify(route)}); true;`);
