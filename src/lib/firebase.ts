@@ -83,8 +83,8 @@ export function watchOffers(
   );
 }
 
-export function writeTrackingLocation(restaurantOrderId: string, lat: number, lng: number) {
-  return set(ref(getFirebaseDb(), `/tracking/${restaurantOrderId}/location`), {
+export function writeTrackingLocation(orderId: string, lat: number, lng: number) {
+  return set(ref(getFirebaseDb(), `/tracking/${orderId}/location`), {
     lat,
     lng,
     updated_at: new Date().toISOString(),

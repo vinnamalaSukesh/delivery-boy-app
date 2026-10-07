@@ -30,36 +30,36 @@ export function pingLocation(lat: number, lng: number) {
   });
 }
 
-export function acceptOffer(restaurantOrderId: string) {
-  return apiRequest<AcceptOfferResponse>(`/delivery/orders/${restaurantOrderId}/accept`, {
+export function acceptOffer(orderId: string) {
+  return apiRequest<AcceptOfferResponse>(`/delivery/orders/${orderId}/accept`, {
     method: 'POST',
     auth: true,
   });
 }
 
-export function rejectOffer(restaurantOrderId: string) {
-  return apiRequest<{ message: string }>(`/delivery/orders/${restaurantOrderId}/reject`, {
+export function rejectOffer(orderId: string) {
+  return apiRequest<{ message: string }>(`/delivery/orders/${orderId}/reject`, {
     method: 'POST',
     auth: true,
   });
 }
 
-export function cancelAcceptedDelivery(restaurantOrderId: string) {
-  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${restaurantOrderId}/cancel`, {
+export function cancelAcceptedDelivery(orderId: string) {
+  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${orderId}/cancel`, {
     method: 'POST',
     auth: true,
   });
 }
 
-export function markPickedUp(restaurantOrderId: string) {
-  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${restaurantOrderId}/picked-up`, {
+export function markPickedUp(orderId: string) {
+  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${orderId}/picked-up`, {
     method: 'PUT',
     auth: true,
   });
 }
 
-export function markDelivered(restaurantOrderId: string, otp: string) {
-  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${restaurantOrderId}/delivered`, {
+export function markDelivered(orderId: string, otp: string) {
+  return apiRequest<{ message: string; status: string }>(`/delivery/orders/${orderId}/delivered`, {
     method: 'PUT',
     body: { otp },
     auth: true,

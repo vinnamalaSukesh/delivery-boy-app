@@ -86,7 +86,7 @@ export default function OfferSheet({ offer, onAccept, onReject, busy }: Props) {
             <View className="h-64 w-full overflow-hidden">
               {GOOGLE_MAPS_API_KEY ? (
                 <WebView
-                  key={offer.restaurant_order_id}
+                  key={offer.order_id}
                   originWhitelist={['*']}
                   source={{ html: mapHtml }}
                   scrollEnabled={false}

@@ -18,9 +18,9 @@ export interface LocationPingResponse {
 }
 
 // Mirrors the offer node the backend writes to
-// /delivery_offers/{partnerId}/{restaurantOrderId} in Firebase RTDB.
+// /delivery_offers/{partnerId}/{orderId} in Firebase RTDB.
 export interface DeliveryOffer {
-  restaurant_order_id: string;
+  order_id: string;
   restaurant_id: string;
   restaurant_name: string;
   pickup: { lat: number; lng: number; address: string | null };
@@ -42,7 +42,7 @@ export type ActiveDeliveryStage = 'assigned' | 'out_for_delivery';
 // recompute offer-only fields like payout/ETA/route for an order that's
 // already been accepted.
 export interface ActiveDelivery {
-  restaurant_order_id: string;
+  order_id: string;
   restaurant_id: string;
   restaurant_name: string;
   pickup: { lat: number; lng: number; address: string | null };
@@ -52,7 +52,7 @@ export interface ActiveDelivery {
 
 export interface AcceptOfferResponse {
   message: string;
-  restaurant_order_id: string;
+  order_id: string;
   status: string;
 }
 

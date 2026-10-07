@@ -19,7 +19,7 @@ export const useDeliveryStore = create<DeliveryState>()((set) => ({
   acceptOrder: (offer) =>
     set({
       activeOrder: {
-        restaurant_order_id: offer.restaurant_order_id,
+        order_id: offer.order_id,
         restaurant_id: offer.restaurant_id,
         restaurant_name: offer.restaurant_name,
         pickup: offer.pickup,

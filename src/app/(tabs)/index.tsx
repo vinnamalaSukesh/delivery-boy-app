@@ -69,7 +69,7 @@ export default function HomeScreen() {
   // so it switches itself off when the order ends or the destination changes
   // (pickup -> drop) and the driver explicitly starts the next leg.
   const [navigatingLeg, setNavigatingLeg] = useState<string | null>(null);
-  const legKey = activeOrder ? `${activeOrder.restaurant_order_id}:${activeOrder.stage}` : null;
+  const legKey = activeOrder ? `${activeOrder.order_id}:${activeOrder.stage}` : null;
   const navigating = legKey !== null && navigatingLeg === legKey;
 
   const currentLocation = testMode ? testLocation : myLocation;
@@ -78,7 +78,7 @@ export default function HomeScreen() {
     setMyLocation({ lat, lng });
     setTrail((prev) => [...prev.slice(-(TRAIL_MAX_POINTS - 1)), { lat, lng }]);
     if (activeOrder?.stage === 'out_for_delivery') {
-      writeTrackingLocation(activeOrder.restaurant_order_id, lat, lng).catch(() => {});
+      writeTrackingLocation(activeOrder.order_id, lat, lng).catch(() => {});
     }
   });
 
@@ -86,8 +86,8 @@ export default function HomeScreen() {
   // Firebase once (real GPS keeps pushing continuously via the watcher above).
   useEffect(() => {
     if (!testMode || !testLocation || !activeOrder || activeOrder.stage !== 'out_for_delivery') return;
-    writeTrackingLocation(activeOrder.restaurant_order_id, testLocation.lat, testLocation.lng).catch(() => {});
-  }, [testMode, testLocation, activeOrder?.stage, activeOrder?.restaurant_order_id]);
+    writeTrackingLocation(activeOrder.order_id, testLocation.lat, testLocation.lng).catch(() => {});
+  }, [testMode, testLocation, activeOrder?.stage, activeOrder?.order_id]);
 
   // Sign into Firebase once per session, so the RTDB offer feed can be read.
   useEffect(() => {
@@ -122,10 +122,10 @@ export default function HomeScreen() {
             // that slipped through cleanup), pick the most recently written
             // one by offered_at rather than an arbitrary key.
             const entries = Object.entries(offers) as [string, DeliveryOffer][];
-            const [restaurantOrderId, latestOffer] = entries.reduce((latest, entry) =>
+            const [orderId, latestOffer] = entries.reduce((latest, entry) =>
               entry[1].offered_at > latest[1].offered_at ? entry : latest
             );
-            setOffer({ ...latestOffer, restaurant_order_id: restaurantOrderId });
+            setOffer({ ...latestOffer, order_id: orderId });
           },
           (err) => {
             setFirebaseDebug(`RTDB read denied/failed: ${err.name}: ${err.message}`);
@@ -213,7 +213,7 @@ export default function HomeScreen() {
     if (!offer) return;
     setOfferBusy(true);
     try {
-      await acceptOffer(offer.restaurant_order_id);
+      await acceptOffer(offer.order_id);
       acceptOrder(offer);
       setOffer(null);
     } catch (err) {
@@ -229,7 +229,7 @@ export default function HomeScreen() {
     const rejected = offer;
     setOffer(null);
     try {
-      await rejectOffer(rejected.restaurant_order_id);
+      await rejectOffer(rejected.order_id);
     } catch {
       // Best-effort - the offer will simply expire on the backend side if this fails.
     } finally {
@@ -256,7 +256,7 @@ export default function HomeScreen() {
     setError(null);
     setActionLoading(true);
     try {
-      await markPickedUp(activeOrder.restaurant_order_id);
+      await markPickedUp(activeOrder.order_id);
       setStage('out_for_delivery');
     } catch (err) {
       handleServerError(err, 'Failed to update pickup status');
@@ -270,7 +270,7 @@ export default function HomeScreen() {
     setError(null);
     setActionLoading(true);
     try {
-      await cancelAcceptedDelivery(activeOrder.restaurant_order_id);
+      await cancelAcceptedDelivery(activeOrder.order_id);
       clearActiveOrder();
     } catch (err) {
       handleServerError(err, 'Failed to cancel this delivery');
@@ -289,7 +289,7 @@ export default function HomeScreen() {
     setError(null);
     setActionLoading(true);
     try {
-      await markDelivered(activeOrder.restaurant_order_id, otp);
+      await markDelivered(activeOrder.order_id, otp);
       clearActiveOrder();
       setOtp('');
     } catch (err) {
