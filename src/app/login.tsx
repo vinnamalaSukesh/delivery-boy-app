@@ -71,8 +71,12 @@ export default function LoginScreen() {
         userId: data.user_id,
         phone,
         needsRegistration: data.needs_registration,
+        onboardingStatus: data.onboarding_status,
       });
-      router.replace(data.needs_registration ? '/register' : '/');
+      // Partners who aren't approved yet can log in but only see onboarding, never orders.
+      if (data.needs_registration) router.replace('/register');
+      else if (data.onboarding_status !== 'approved') router.replace('/onboarding');
+      else router.replace('/');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to verify OTP');
       setDebugInfo(describeFailure('/auth/delivery/verify-otp', body, err));

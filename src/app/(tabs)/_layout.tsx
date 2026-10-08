@@ -6,7 +6,7 @@ import { useSessionStore } from '@/store/session';
 // Auth-gates every tab in one place, rather than repeating the same
 // hasHydrated/accessToken/needsRegistration checks on each tab screen.
 export default function TabsLayout() {
-  const { hasHydrated, accessToken, needsRegistration } = useSessionStore();
+  const { hasHydrated, accessToken, needsRegistration, onboardingStatus } = useSessionStore();
 
   if (!hasHydrated) {
     return (
@@ -20,6 +20,10 @@ export default function TabsLayout() {
   }
   if (needsRegistration) {
     return <Redirect href="/register" />;
+  }
+  // Pending, rejected and suspended partners only get the onboarding / status screen.
+  if (onboardingStatus && onboardingStatus !== 'approved') {
+    return <Redirect href="/onboarding" />;
   }
 
   return (

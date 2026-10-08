@@ -1,40 +1,31 @@
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest, ApiError } from '@/lib/api';
 import { useSessionStore } from '@/store/session';
+import { VEHICLE_TYPES } from '@/types/onboarding';
 import type { RegisterDeliveryPartnerPayload, RegisterDeliveryPartnerResponse } from '@/types/auth';
 
-const FIELDS: { key: keyof RegisterDeliveryPartnerPayload; label: string; placeholder: string }[] = [
-  { key: 'name', label: 'Full name', placeholder: 'Your name' },
-  { key: 'city', label: 'City', placeholder: 'Your city' },
-  { key: 'vehicle_type', label: 'Vehicle type', placeholder: 'e.g. Bike, Scooter' },
-  { key: 'vehicle_number', label: 'Vehicle number', placeholder: 'e.g. KA01AB1234' },
-  { key: 'driving_license', label: 'Driving license', placeholder: 'License document/URL' },
-  { key: 'driving_liscence_number', label: 'Driving license number', placeholder: 'License number' },
-];
-
+// Only the account basics live here. Documents, vehicle, licence, insurance and bank
+// details are collected next on the onboarding screen.
 export default function RegisterScreen() {
   const router = useRouter();
   const phone = useSessionStore((state) => state.phone);
   const completeRegistration = useSessionStore((state) => state.completeRegistration);
 
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('');
+  const [vehicleType, setVehicleType] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isComplete = FIELDS.every((field) => (form[field.key] ?? '').trim().length > 0);
+  const isComplete = name.trim().length > 0 && city.trim().length > 0 && vehicleType.length > 0;
 
   const fillTestData = () => {
-    setForm({
-      name: 'Ravi Kumar',
-      city: 'Bengaluru',
-      vehicle_type: 'Bike',
-      vehicle_number: 'KA01AB1234',
-      driving_license: 'https://example.com/uploads/dl_ravi.jpg',
-      driving_liscence_number: 'KA0120210001234',
-    });
+    setName('Ravi Kumar');
+    setCity('Bengaluru');
+    setVehicleType('bike');
   };
 
   const submit = async () => {
@@ -43,21 +34,18 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const payload: RegisterDeliveryPartnerPayload = {
-        name: form.name,
+        name: name.trim(),
         phone,
-        city: form.city,
-        vehicle_type: form.vehicle_type,
-        vehicle_number: form.vehicle_number,
-        driving_license: form.driving_license,
-        driving_liscence_number: form.driving_liscence_number,
+        city: city.trim(),
+        vehicle_type: vehicleType,
       };
-      await apiRequest<RegisterDeliveryPartnerResponse>('/auth/delivery/register', {
+      const res = await apiRequest<RegisterDeliveryPartnerResponse>('/auth/delivery/register', {
         method: 'POST',
         body: payload,
         auth: true,
       });
-      completeRegistration();
-      router.replace('/');
+      completeRegistration(res.onboarding_status);
+      router.replace('/onboarding');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to register');
     } finally {
@@ -67,8 +55,9 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView className="flex-1">
-      <ScrollView className="flex-1 px-6 pt-6" contentContainerStyle={{ paddingBottom: 32 }}>
-        <Text className="mb-6 text-2xl font-bold">Complete your profile</Text>
+      <ScrollView className="flex-1 px-6 pt-6" contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        <Text className="mb-2 text-2xl font-bold">Create your account</Text>
+        <Text className="mb-6 text-sm text-gray-500">You will add your documents and bank details in the next step.</Text>
 
         {__DEV__ ? (
           <TouchableOpacity className="mb-4 rounded-lg border border-dashed border-gray-400 py-2" onPress={fillTestData}>
@@ -76,18 +65,34 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {FIELDS.map((field) => (
-          <TextInput
-            key={field.key}
-            className="mb-4 rounded-lg border border-gray-300 px-4 py-3 text-base"
-            value={form[field.key] ?? ''}
-            onChangeText={(text) => setForm((prev) => ({ ...prev, [field.key]: text }))}
-            placeholder={field.placeholder}
-          />
-        ))}
+        <TextInput
+          className="mb-4 rounded-lg border border-gray-300 px-4 py-3 text-base"
+          value={name}
+          onChangeText={setName}
+          placeholder="Full name"
+        />
+        <TextInput
+          className="mb-4 rounded-lg border border-gray-300 px-4 py-3 text-base"
+          value={city}
+          onChangeText={setCity}
+          placeholder="City"
+        />
+
+        <Text className="mb-2 text-sm font-semibold text-gray-700">Vehicle type</Text>
+        <View className="mb-6 flex-row flex-wrap gap-2">
+          {VEHICLE_TYPES.map((type) => (
+            <TouchableOpacity
+              key={type}
+              onPress={() => setVehicleType(type)}
+              className={`rounded-full border px-4 py-2 ${vehicleType === type ? 'border-black bg-black' : 'border-gray-300'}`}
+            >
+              <Text className={`text-sm font-medium capitalize ${vehicleType === type ? 'text-white' : 'text-gray-700'}`}>{type}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
         <TouchableOpacity className="rounded-lg bg-black py-3" disabled={loading || !isComplete} onPress={submit}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-center font-semibold text-white">Register</Text>}
+          {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-center font-semibold text-white">Continue</Text>}
         </TouchableOpacity>
 
         {error ? <Text className="mt-4 text-center text-sm text-red-600">{error}</Text> : null}

@@ -31,6 +31,13 @@
       ],
       "expo-secure-store",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow access to your photos to upload your documents.",
+          "cameraPermission": "Allow camera access to take photos of your documents."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Allow this app to use your location to receive nearby delivery offers and share your live location with customers during a delivery."

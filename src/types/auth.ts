@@ -1,3 +1,5 @@
+import type { OnboardingStatus } from '@/types/onboarding';
+
 export interface SendOtpResponse {
   message: string;
   expires_in: number;
@@ -9,6 +11,7 @@ export interface VerifyOtpResponse {
   access_token: string;
   refresh_token: string;
   needs_registration: boolean;
+  onboarding_status: OnboardingStatus | null;
 }
 
 export interface RefreshTokenResponse {
@@ -21,13 +24,13 @@ export interface RegisterDeliveryPartnerPayload {
   name: string;
   phone: string;
   city: string;
-  vehicle_number: string;
   vehicle_type: string;
-  driving_license: string;
-  driving_liscence_number: string;
+  region_id?: string;
 }
 
 export interface RegisterDeliveryPartnerResponse {
   message: string;
   delivery_partner_id: string;
+  onboarding_status: OnboardingStatus;
+  region_id: string | null;
 }
