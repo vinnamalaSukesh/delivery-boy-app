@@ -25,7 +25,18 @@ export interface RegisterDeliveryPartnerPayload {
   phone: string;
   city: string;
   vehicle_type: string;
-  region_id?: string;
+  region_id: string;
+}
+
+export interface SignupRegion {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface SignupRegionsResponse {
+  regions: SignupRegion[];
+  suggested_region_id: string | null;
 }
 
 export interface RegisterDeliveryPartnerResponse {

@@ -1,11 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest, ApiError } from '@/lib/api';
+import { getCurrentPosition } from '@/hooks/useLocationWatcher';
 import { useSessionStore } from '@/store/session';
 import { VEHICLE_TYPES } from '@/types/onboarding';
-import type { RegisterDeliveryPartnerPayload, RegisterDeliveryPartnerResponse } from '@/types/auth';
+import type {
+  RegisterDeliveryPartnerPayload,
+  RegisterDeliveryPartnerResponse,
+  SignupRegion,
+  SignupRegionsResponse,
+} from '@/types/auth';
 
 // Only the account basics live here. Documents, vehicle, licence, insurance and bank
 // details are collected next on the onboarding screen.
@@ -15,16 +21,36 @@ export default function RegisterScreen() {
   const completeRegistration = useSessionStore((state) => state.completeRegistration);
 
   const [name, setName] = useState('');
-  const [city, setCity] = useState('');
+  const [regions, setRegions] = useState<SignupRegion[]>([]);
+  const [regionId, setRegionId] = useState('');
+  const [suggestedId, setSuggestedId] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isComplete = name.trim().length > 0 && city.trim().length > 0 && vehicleType.length > 0;
+  const selectedRegion = regions.find((r) => r.id === regionId);
+  const isComplete = name.trim().length > 0 && regionId.length > 0 && vehicleType.length > 0;
+
+  // Ask the server which region the rider is standing in and pre-select it. If location
+  // is denied or they are outside every region, they just pick from the list.
+  useEffect(() => {
+    (async () => {
+      try {
+        const position = await getCurrentPosition().catch(() => null);
+        const query = position ? `?lat=${position.lat}&lng=${position.lng}` : '';
+        const data = await apiRequest<SignupRegionsResponse>(`/auth/delivery/regions${query}`);
+        setRegions(data.regions);
+        setSuggestedId(data.suggested_region_id);
+        if (data.suggested_region_id) setRegionId(data.suggested_region_id);
+      } catch {
+        setError('Could not load service areas');
+      }
+    })();
+  }, []);
 
   const fillTestData = () => {
     setName('Ravi Kumar');
-    setCity('Bengaluru');
+    setRegionId(regions[0]?.id ?? '');
     setVehicleType('bike');
   };
 
@@ -36,7 +62,8 @@ export default function RegisterScreen() {
       const payload: RegisterDeliveryPartnerPayload = {
         name: name.trim(),
         phone,
-        city: city.trim(),
+        city: selectedRegion?.name ?? '',
+        region_id: regionId,
         vehicle_type: vehicleType,
       };
       const res = await apiRequest<RegisterDeliveryPartnerResponse>('/auth/delivery/register', {
@@ -71,12 +98,24 @@ export default function RegisterScreen() {
           onChangeText={setName}
           placeholder="Full name"
         />
-        <TextInput
-          className="mb-4 rounded-lg border border-gray-300 px-4 py-3 text-base"
-          value={city}
-          onChangeText={setCity}
-          placeholder="City"
-        />
+
+        <Text className="mb-2 text-sm font-semibold text-gray-700">Service area</Text>
+        <View className="mb-2 flex-row flex-wrap gap-2">
+          {regions.map((region) => (
+            <TouchableOpacity
+              key={region.id}
+              onPress={() => setRegionId(region.id)}
+              className={`rounded-full border px-4 py-2 ${regionId === region.id ? 'border-black bg-black' : 'border-gray-300'}`}
+            >
+              <Text className={`text-sm font-medium ${regionId === region.id ? 'text-white' : 'text-gray-700'}`}>{region.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <Text className="mb-4 text-xs text-gray-500">
+          {selectedRegion
+            ? `${selectedRegion.id === suggestedId ? 'Based on your location. ' : ''}${selectedRegion.description || 'Deliveries in this area.'}`
+            : 'Pick the area you will deliver in.'}
+        </Text>
 
         <Text className="mb-2 text-sm font-semibold text-gray-700">Vehicle type</Text>
         <View className="mb-6 flex-row flex-wrap gap-2">
