@@ -2,6 +2,8 @@ import { apiRequest } from '@/lib/api';
 import type {
   AcceptOfferResponse,
   ActiveDelivery,
+  DeliveryHistoryResponse,
+  DeliveryReviewsResponse,
   FirebaseTokenResponse,
   LocationPingResponse,
   PartnerStatusPayload,
@@ -62,6 +64,22 @@ export function markDelivered(orderId: string, otp: string) {
   return apiRequest<{ message: string; status: string }>(`/delivery/orders/${orderId}/delivered`, {
     method: 'PUT',
     body: { otp },
+    auth: true,
+  });
+}
+
+export const PAGE_SIZE = 20;
+
+export function getDeliveryHistory(skip: number) {
+  return apiRequest<DeliveryHistoryResponse>(`/delivery/deliveries?skip=${skip}&limit=${PAGE_SIZE}`, {
+    method: 'GET',
+    auth: true,
+  });
+}
+
+export function getMyReviews(skip: number) {
+  return apiRequest<DeliveryReviewsResponse>(`/delivery/reviews?skip=${skip}&limit=${PAGE_SIZE}`, {
+    method: 'GET',
     auth: true,
   });
 }

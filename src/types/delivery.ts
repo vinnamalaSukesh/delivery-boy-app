@@ -32,6 +32,40 @@ export interface DeliveryOffer {
   route_polyline: string | null;
   round: number;
   offered_at: string;
+  timeout_seconds?: number; // absent on offers written before this field existed
+}
+
+export const DEFAULT_OFFER_TIMEOUT_SECONDS = 20;
+
+// GET /delivery/deliveries
+export interface DeliveryHistoryItem {
+  order_id: string;
+  restaurant_name: string | null;
+  drop_address: string | null;
+  payout_amount: number;
+  delivered_at: string;
+  picked_up_at: string | null;
+}
+
+export interface DeliveryHistoryResponse {
+  summary: { total_deliveries: number; total_earned: number };
+  has_more: boolean;
+  deliveries: DeliveryHistoryItem[];
+}
+
+// GET /delivery/reviews
+export interface DeliveryReview {
+  id: string;
+  rating: number;
+  text: string | null;
+  customer_name: string;
+  created_at: string;
+}
+
+export interface DeliveryReviewsResponse {
+  summary: { average: number; total: number; distribution: Record<string, number> };
+  has_more: boolean;
+  reviews: DeliveryReview[];
 }
 
 export type ActiveDeliveryStage = 'assigned' | 'out_for_delivery';

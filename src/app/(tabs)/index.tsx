@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Modal, Pressable, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessionStore } from '@/store/session';
@@ -24,6 +24,8 @@ import OfferSheet from '@/components/OfferSheet';
 import HomeMap from '@/components/HomeMap';
 import ActiveDeliveryMap, { MapPoint } from '@/components/ActiveDeliveryMap';
 import NavigationBanner from '@/components/NavigationBanner';
+import { Button, Field } from '@/components/ui';
+import { colors } from '@/theme';
 import type { DeliveryOffer } from '@/types/delivery';
 
 const TRAIL_MAX_POINTS = 50;
@@ -237,6 +239,11 @@ export default function HomeScreen() {
     }
   };
 
+  // The backend has already offered this order to the next partner by now, so
+  // there is nothing to call - just close the sheet. Stable (no deps) because
+  // the countdown's effect re-subscribes whenever this changes.
+  const handleOfferExpired = useCallback(() => setOffer(null), []);
+
   // A 401 here (after api.ts already tried refreshing the access token and
   // retried once) isn't a token problem - it's the backend's "this order
   // isn't assigned to you" check failing, meaning our locally-persisted
@@ -323,12 +330,16 @@ export default function HomeScreen() {
       ) : (
       /* Top-right test-mode toggle */
       <SafeAreaView className="absolute right-0 top-0 px-4 pt-2">
-        <View className="flex-row items-center gap-2 rounded-full bg-white/95 px-3 py-2 shadow">
-          <Text className="text-sm font-medium text-gray-700">Test</Text>
-          <Switch value={testMode} onValueChange={handleToggleTestMode} />
+        <View className="flex-row items-center gap-2 rounded-full bg-surface/95 px-3 py-2 shadow-md shadow-ink/20">
+          <Text className="text-sm font-semibold text-muted">Test</Text>
+          <Switch
+            value={testMode}
+            onValueChange={handleToggleTestMode}
+            trackColor={{ true: colors.primary.DEFAULT, false: colors.border }}
+          />
           {testMode && (
             <Pressable onPress={openTestModal} hitSlop={8}>
-              <Ionicons name="create-outline" size={18} color="#374151" />
+              <Ionicons name="create-outline" size={18} color={colors.ink} />
             </Pressable>
           )}
         </View>
@@ -337,82 +348,89 @@ export default function HomeScreen() {
 
       {/* Bottom panel: idle status, or the active delivery's details/actions */}
       <SafeAreaView className="absolute bottom-0 w-full px-4 pb-2">
-        <View className="gap-2 rounded-2xl bg-white/95 p-4 shadow">
+        <View className="gap-3 rounded-3xl bg-surface/95 p-5 shadow-xl shadow-ink/20">
           {activeOrder ? (
             <>
-              <Text className="text-lg font-bold">{activeOrder.restaurant_name}</Text>
-              <Text className="text-sm text-gray-500">
-                {activeOrder.stage === 'assigned' ? 'Heading to pickup' : 'Out for delivery'}
-              </Text>
-              <Text className="text-xs text-gray-600">Pickup: {activeOrder.pickup.address}</Text>
-              <Text className="text-xs text-gray-600">Drop: {activeOrder.drop.address}</Text>
+              <View className="flex-row items-center justify-between">
+                <Text className="flex-1 text-lg font-extrabold text-ink">{activeOrder.restaurant_name}</Text>
+                <View className="rounded-full bg-primary-soft px-3 py-1">
+                  <Text className="text-xs font-bold text-primary-dark">
+                    {activeOrder.stage === 'assigned' ? 'HEADING TO PICKUP' : 'OUT FOR DELIVERY'}
+                  </Text>
+                </View>
+              </View>
+              <View className="gap-1.5">
+                <View className="flex-row items-start gap-2">
+                  <Ionicons name="storefront" size={14} color={colors.primary.DEFAULT} />
+                  <Text className="flex-1 text-xs text-muted">{activeOrder.pickup.address}</Text>
+                </View>
+                <View className="flex-row items-start gap-2">
+                  <Ionicons name="location" size={14} color={colors.success} />
+                  <Text className="flex-1 text-xs text-muted">{activeOrder.drop.address}</Text>
+                </View>
+              </View>
 
               <View className="flex-row gap-2">
+                <View className="flex-1">
+                  <Button
+                    label={navigating ? 'Stop navigation' : `Navigate to ${destination.title}`}
+                    variant={navigating ? 'outline' : 'dark'}
+                    onPress={() => setNavigatingLeg(navigating ? null : legKey)}
+                  />
+                </View>
                 <Pressable
-                  className={`flex-1 rounded-lg py-2 ${navigating ? 'border border-blue-500' : 'bg-blue-600'}`}
-                  onPress={() => setNavigatingLeg(navigating ? null : legKey)}
+                  className="items-center justify-center rounded-2xl border border-border px-4 active:opacity-80"
+                  onPress={openNavigation}
                 >
-                  <Text className={`text-center font-semibold ${navigating ? 'text-blue-600' : 'text-white'}`}>
-                    {navigating ? 'Stop navigation' : `Start navigation to ${destination.title}`}
-                  </Text>
-                </Pressable>
-                <Pressable className="rounded-lg border border-gray-300 px-3 py-2" onPress={openNavigation}>
-                  <Ionicons name="open-outline" size={20} color="#374151" />
+                  <Ionicons name="open-outline" size={20} color={colors.ink} />
                 </Pressable>
               </View>
 
-              {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+              {error ? <Text className="text-sm text-danger">{error}</Text> : null}
 
               {activeOrder.stage === 'assigned' ? (
-                <View className="gap-2 pt-1">
-                  <Pressable className="rounded-lg bg-black py-3" disabled={actionLoading} onPress={handlePickedUp}>
-                    {actionLoading ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text className="text-center font-semibold text-white">Picked Up</Text>
-                    )}
-                  </Pressable>
-                  <Pressable
-                    className="rounded-lg border border-red-400 py-3"
-                    disabled={actionLoading}
-                    onPress={handleCancel}
-                  >
-                    <Text className="text-center font-semibold text-red-600">Cancel (e.g. stuck in traffic)</Text>
-                  </Pressable>
+                <View className="gap-2">
+                  <Button label="Picked up" loading={actionLoading} onPress={handlePickedUp} />
+                  <Button label="Cancel (e.g. stuck in traffic)" variant="danger" disabled={actionLoading} onPress={handleCancel} />
                 </View>
               ) : (
-                <View className="gap-2 pt-1">
-                  <TextInput
-                    className="rounded-lg border border-gray-300 px-4 py-3 text-base"
+                <View className="gap-2">
+                  <Field
                     keyboardType="number-pad"
                     maxLength={4}
                     value={otp}
                     onChangeText={setOtp}
                     placeholder="Enter delivery OTP from the customer"
                   />
-                  <Pressable
-                    className="rounded-lg bg-black py-3"
-                    disabled={actionLoading || otp.length < 4}
-                    onPress={handleDelivered}
-                  >
-                    {actionLoading ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text className="text-center font-semibold text-white">Mark Delivered</Text>
-                    )}
-                  </Pressable>
+                  <Button label="Mark delivered" loading={actionLoading} disabled={otp.length < 4} onPress={handleDelivered} />
                 </View>
               )}
             </>
           ) : (
             <>
               <View className="flex-row items-center justify-between">
-                <Text className="text-base font-medium">{isOnline ? 'Online' : 'Offline'}</Text>
-                {statusLoading ? <ActivityIndicator /> : <Switch value={isOnline} onValueChange={toggleOnline} />}
+                <View className="flex-row items-center gap-3">
+                  <View className={`h-3 w-3 rounded-full ${isOnline ? 'bg-success' : 'bg-subtle'}`} />
+                  <View>
+                    <Text className="text-lg font-extrabold text-ink">{isOnline ? "You're online" : "You're offline"}</Text>
+                    <Text className="text-xs text-muted">
+                      {isOnline ? 'Waiting for delivery requests' : 'Go online to start receiving orders'}
+                    </Text>
+                  </View>
+                </View>
+                {statusLoading ? (
+                  <ActivityIndicator color={colors.primary.DEFAULT} />
+                ) : (
+                  <Switch
+                    value={isOnline}
+                    onValueChange={toggleOnline}
+                    trackColor={{ true: colors.success, false: colors.border }}
+                  />
+                )}
               </View>
-              {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+              {error ? <Text className="text-sm text-danger">{error}</Text> : null}
               {firebaseDebug ? (
-                <Text selectable className="rounded-lg bg-gray-100 p-2 text-xs text-gray-700">
+                <Text selectable className="rounded-xl bg-background p-2 text-xs text-muted">
                   {firebaseDebug}
                 </Text>
               ) : null}
@@ -424,41 +442,46 @@ export default function HomeScreen() {
       {/* Test-coordinate entry popup */}
       <Modal visible={testModalVisible} transparent animationType="fade" onRequestClose={() => setTestModalVisible(false)}>
         <View className="flex-1 items-center justify-center bg-black/40 px-6">
-          <View className="w-full gap-3 rounded-2xl bg-white p-5">
-            <Text className="text-base font-semibold">Set test location</Text>
-            <TextInput
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          <View className="w-full gap-3 rounded-3xl bg-surface p-5">
+            <Text className="text-lg font-extrabold text-ink">Set test location</Text>
+            <Field
               value={testLatInput}
               onChangeText={setTestLatInput}
               keyboardType="numbers-and-punctuation"
               placeholder="Latitude e.g. 12.9121"
             />
-            <TextInput
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            <Field
               value={testLngInput}
               onChangeText={setTestLngInput}
               keyboardType="numbers-and-punctuation"
               placeholder="Longitude e.g. 77.6444"
             />
             <View className="flex-row gap-3 pt-1">
-              <Pressable
-                className="flex-1 rounded-lg border border-gray-300 py-2.5"
-                onPress={() => {
-                  setTestModalVisible(false);
-                  if (!testLocation) setTestMode(false);
-                }}
-              >
-                <Text className="text-center font-medium text-gray-700">Cancel</Text>
-              </Pressable>
-              <Pressable className="flex-1 rounded-lg bg-black py-2.5" onPress={handleSetTestLocation}>
-                <Text className="text-center font-medium text-white">Set</Text>
-              </Pressable>
+              <View className="flex-1">
+                <Button
+                  label="Cancel"
+                  variant="outline"
+                  onPress={() => {
+                    setTestModalVisible(false);
+                    if (!testLocation) setTestMode(false);
+                  }}
+                />
+              </View>
+              <View className="flex-1">
+                <Button label="Set" onPress={handleSetTestLocation} />
+              </View>
             </View>
           </View>
         </View>
       </Modal>
 
-      <OfferSheet offer={offer} onAccept={handleAccept} onReject={handleReject} busy={offerBusy} />
+      <OfferSheet
+        offer={offer}
+        onAccept={handleAccept}
+        onReject={handleReject}
+        onExpire={handleOfferExpired}
+        busy={offerBusy}
+      />
     </View>
   );
 }

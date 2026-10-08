@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Stat } from '@/components/ui';
+import { colors } from '@/theme';
 import { decodePolyline } from '@/lib/polyline';
-import type { DeliveryOffer } from '@/types/delivery';
+import { DEFAULT_OFFER_TIMEOUT_SECONDS, type DeliveryOffer } from '@/types/delivery';
 
 const GOOGLE_MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
 
@@ -10,8 +13,51 @@ type Props = {
   offer: DeliveryOffer | null;
   onAccept: () => void;
   onReject: () => void;
+  // Called when the countdown reaches zero. The backend moves on to the next
+  // partner by itself, so this only needs to close the sheet locally.
+  onExpire: () => void;
   busy: boolean;
 };
+
+// Counts down from the moment the offer reaches this device rather than from the
+// server's offered_at, so a phone clock that is off can't shorten or stretch it.
+// Rendered with key={order_id}, so every new offer starts a fresh countdown.
+function OfferCountdown({ totalSeconds, onExpire }: { totalSeconds: number; onExpire: () => void }) {
+  const [deadline] = useState(() => Date.now() + totalSeconds * 1000);
+  const [remainingMs, setRemainingMs] = useState(totalSeconds * 1000);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const left = deadline - Date.now();
+      if (left <= 0) {
+        clearInterval(id);
+        setRemainingMs(0);
+        onExpire();
+      } else {
+        setRemainingMs(left);
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [deadline, onExpire]);
+
+  const seconds = Math.ceil(remainingMs / 1000);
+  const urgent = seconds <= 5;
+
+  return (
+    <View className="gap-1.5">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-xs font-semibold uppercase tracking-wide text-muted">Respond within</Text>
+        <Text className={`text-sm font-extrabold ${urgent ? 'text-danger' : 'text-ink'}`}>{seconds}s</Text>
+      </View>
+      <View className="h-2 overflow-hidden rounded-full bg-border">
+        <View
+          className={`h-2 rounded-full ${urgent ? 'bg-danger' : 'bg-primary'}`}
+          style={{ width: `${Math.min(100, (remainingMs / (totalSeconds * 1000)) * 100)}%` }}
+        />
+      </View>
+    </View>
+  );
+}
 
 // Renders the Google Maps JavaScript API inside a WebView (rather than a
 // native map SDK) so this keeps working in plain Expo Go - no custom dev
@@ -53,7 +99,7 @@ function buildMapHtml(offer: DeliveryOffer): string {
           new google.maps.Polyline({
             path,
             geodesic: true,
-            strokeColor: '#111827',
+            strokeColor: '${colors.ink}',
             strokeOpacity: 0.9,
             strokeWeight: 4,
             map,
@@ -69,7 +115,7 @@ function buildMapHtml(offer: DeliveryOffer): string {
 </html>`;
 }
 
-export default function OfferSheet({ offer, onAccept, onReject, busy }: Props) {
+export default function OfferSheet({ offer, onAccept, onReject, onExpire, busy }: Props) {
   const mapHtml = useMemo(() => (offer ? buildMapHtml(offer) : ''), [offer]);
 
   // Plain React Native Modal rather than @gorhom/bottom-sheet - the gesture-
@@ -82,7 +128,7 @@ export default function OfferSheet({ offer, onAccept, onReject, busy }: Props) {
     <Modal visible={!!offer} transparent animationType="slide" onRequestClose={() => {}}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
         {offer && (
-          <View className="bg-white rounded-t-3xl overflow-hidden" style={{ maxHeight: '80%' }}>
+          <View className="bg-surface rounded-t-3xl overflow-hidden" style={{ maxHeight: '85%' }}>
             <View className="h-64 w-full overflow-hidden">
               {GOOGLE_MAPS_API_KEY ? (
                 <WebView
@@ -92,50 +138,50 @@ export default function OfferSheet({ offer, onAccept, onReject, busy }: Props) {
                   scrollEnabled={false}
                 />
               ) : (
-                <View className="flex-1 items-center justify-center bg-gray-100">
-                  <Text className="text-sm text-gray-500">Map unavailable - EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is not set</Text>
+                <View className="flex-1 items-center justify-center bg-background">
+                  <Text className="text-sm text-muted">Map unavailable - EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is not set</Text>
                 </View>
               )}
             </View>
 
-            <View className="gap-3 p-4">
-              <Text className="text-lg font-semibold">{offer.restaurant_name}</Text>
+            <View className="gap-4 p-5">
+              <OfferCountdown
+                key={offer.order_id}
+                totalSeconds={offer.timeout_seconds ?? DEFAULT_OFFER_TIMEOUT_SECONDS}
+                onExpire={onExpire}
+              />
 
-              <View className="gap-1">
-                <Text className="text-sm text-gray-600">Pickup: {offer.pickup.address}</Text>
-                <Text className="text-sm text-gray-600">Drop: {offer.drop.address}</Text>
+              <View className="flex-row items-center justify-between">
+                <Text className="flex-1 text-xl font-extrabold text-ink">{offer.restaurant_name}</Text>
+                <View className="rounded-full bg-primary-soft px-3 py-1">
+                  <Text className="text-xs font-bold text-primary-dark">NEW ORDER</Text>
+                </View>
               </View>
 
-              <View className="flex-row justify-between rounded-xl bg-gray-50 p-3">
-                <View className="items-center">
-                  <Text className="text-xs text-gray-500">Distance</Text>
-                  <Text className="text-base font-semibold">
-                    {(offer.route_distance_km ?? offer.distance_km).toFixed(1)} km
-                  </Text>
+              <View className="gap-2">
+                <View className="flex-row items-start gap-2">
+                  <Ionicons name="storefront" size={16} color={colors.primary.DEFAULT} />
+                  <Text className="flex-1 text-sm text-muted">{offer.pickup.address}</Text>
                 </View>
-                <View className="items-center">
-                  <Text className="text-xs text-gray-500">ETA</Text>
-                  <Text className="text-base font-semibold">
-                    {offer.eta_minutes !== null ? `${offer.eta_minutes} min` : '—'}
-                  </Text>
+                <View className="flex-row items-start gap-2">
+                  <Ionicons name="location" size={16} color={colors.success} />
+                  <Text className="flex-1 text-sm text-muted">{offer.drop.address}</Text>
                 </View>
-                <View className="items-center">
-                  <Text className="text-xs text-gray-500">You earn</Text>
-                  <Text className="text-base font-semibold text-green-700">₹{offer.payout_amount.toFixed(0)}</Text>
-                </View>
+              </View>
+
+              <View className="flex-row rounded-2xl bg-background p-4">
+                <Stat label="Distance" value={`${(offer.route_distance_km ?? offer.distance_km).toFixed(1)} km`} />
+                <Stat label="ETA" value={offer.eta_minutes !== null ? `${offer.eta_minutes} min` : '—'} />
+                <Stat label="You earn" value={`₹${offer.payout_amount.toFixed(0)}`} tone="good" />
               </View>
 
               <View className="flex-row gap-3">
-                <Pressable className="flex-1 rounded-lg bg-black py-3" disabled={busy} onPress={onAccept}>
-                  {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-center font-semibold text-white">Accept</Text>}
-                </Pressable>
-                <Pressable
-                  className="flex-1 rounded-lg border border-gray-400 py-3"
-                  disabled={busy}
-                  onPress={onReject}
-                >
-                  <Text className="text-center font-semibold text-gray-700">Reject</Text>
-                </Pressable>
+                <View className="flex-1">
+                  <Button label="Reject" variant="outline" disabled={busy} onPress={onReject} />
+                </View>
+                <View className="flex-[2]">
+                  <Button label="Accept order" loading={busy} onPress={onAccept} />
+                </View>
               </View>
             </View>
           </View>

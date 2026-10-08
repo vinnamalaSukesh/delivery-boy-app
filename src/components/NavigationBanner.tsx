@@ -2,6 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProgress } from '@/hooks/useNavigationProgress';
+import { colors } from '@/theme';
 
 type Props = {
   progress: NavigationProgress;
@@ -33,15 +34,17 @@ export default function NavigationBanner({ progress, destinationTitle, loading, 
 
   return (
     <SafeAreaView className="absolute left-0 top-0 w-full px-3 pt-2">
-      <View className="gap-1 rounded-2xl bg-blue-700 p-3 shadow">
+      <View className="gap-1 rounded-3xl bg-ink p-4 shadow-xl shadow-ink/30">
         {arrived ? (
           <Text className="text-lg font-bold text-white">You have arrived at the {destinationTitle.toLowerCase()}</Text>
         ) : step ? (
           <View className="flex-row items-center gap-3">
-            <Ionicons name={maneuverIcon(step.maneuver)} size={34} color="#fff" />
+            <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary">
+              <Ionicons name={maneuverIcon(step.maneuver)} size={28} color={colors.surface} />
+            </View>
             <View className="flex-1">
               <Text className="text-xl font-bold text-white">{formatDistance(distanceToStepMeters)}</Text>
-              <Text className="text-sm text-blue-100" numberOfLines={2}>
+              <Text className="text-sm text-subtle" numberOfLines={2}>
                 {plainText(step.instruction) || 'Continue'}
               </Text>
             </View>
@@ -53,7 +56,7 @@ export default function NavigationBanner({ progress, destinationTitle, loading, 
         )}
 
         <View className="flex-row items-center justify-between pt-1">
-          <Text className="text-xs text-blue-100">
+          <Text className="text-xs text-subtle">
             {remainingMeters !== null ? `${formatDistance(remainingMeters)}${etaMinutes ? ` · ${etaMinutes} min` : ''} to ${destinationTitle}` : ''}
           </Text>
           <Pressable onPress={onStop} hitSlop={8} className="rounded-full bg-white/20 px-3 py-1">

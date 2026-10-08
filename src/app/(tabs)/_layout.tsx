@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessionStore } from '@/store/session';
+import { colors } from '@/theme';
 
 // Auth-gates every tab in one place, rather than repeating the same
 // hasHydrated/accessToken/needsRegistration checks on each tab screen.
@@ -11,7 +12,7 @@ export default function TabsLayout() {
   if (!hasHydrated) {
     return (
       <View className="flex-1 items-center justify-center">
-        <ActivityIndicator />
+        <ActivityIndicator color={colors.primary.DEFAULT} />
       </View>
     );
   }
@@ -27,7 +28,24 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: '#111827' }}>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary.DEFAULT,
+        tabBarInactiveTintColor: colors.subtle,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarStyle: {
+          borderTopWidth: 0,
+          elevation: 12,
+          shadowColor: colors.ink,
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          height: 64,
+          paddingTop: 6,
+          paddingBottom: 8,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{

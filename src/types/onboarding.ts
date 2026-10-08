@@ -43,3 +43,30 @@ export interface Onboarding {
     upi_id: string | null;
   } | null;
 }
+
+// GET /delivery/profile - the onboarding data plus account details and stats.
+export interface PartnerProfile extends Onboarding {
+  account: {
+    name: string | null;
+    phone: string | null;
+    email: string | null;
+    profile_pic: string | null;
+    joined_at: string | null;
+  };
+  region_name: string | null;
+  submitted_at: string | null;
+  vehicle_model: string | null;
+  kyc_status: string;
+  payout_account_status: string;
+  stats: {
+    rating: number;
+    review_count: number;
+    total_trips: number;
+    acceptance_rate: number;
+    cancellation_rate: number;
+    avg_delivery_time: number;
+    today_earnings: number;
+    floating_cash: number;
+    payout_frequency: string | null;
+  };
+}

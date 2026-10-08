@@ -7,6 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest, ApiError } from '@/lib/api';
 import { uploadImage } from '@/lib/uploadFile';
 import { useSessionStore } from '@/store/session';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Chip } from '@/components/ui';
+import { colors } from '@/theme';
 import { Onboarding, VEHICLE_TYPES } from '@/types/onboarding';
 
 type Draft = Record<string, string>;
@@ -48,8 +51,8 @@ function draftFrom(d: Onboarding): Draft {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View className="mb-6">
-      <Text className="mb-3 text-lg font-bold">{title}</Text>
+    <View className="mb-5 rounded-3xl bg-surface p-5 shadow-lg shadow-ink/10">
+      <Text className="mb-4 text-lg font-bold text-ink">{title}</Text>
       {children}
     </View>
   );
@@ -63,11 +66,12 @@ function Input({
 }) {
   return (
     <View className="mb-3">
-      <Text className={`mb-1 text-xs font-semibold ${flagged ? 'text-red-600' : 'text-gray-600'}`}>
+      <Text className={`mb-1 text-xs font-semibold ${flagged ? 'text-danger' : 'text-muted'}`}>
         {label}{flagged ? ' — please fix' : ''}
       </Text>
       <TextInput
-        className={`rounded-lg border px-4 py-3 text-base ${flagged ? 'border-red-400' : 'border-gray-300'}`}
+        className={`rounded-2xl border bg-background px-4 py-3.5 text-base text-ink ${flagged ? 'border-danger' : 'border-border'}`}
+        placeholderTextColor={colors.subtle}
         value={value}
         onChangeText={onChange}
         keyboardType={keyboardType}
@@ -83,20 +87,23 @@ function PhotoField({
 }: { label: string; url: string; flagged?: boolean; uploading: boolean; onPick: () => void }) {
   return (
     <View className="mb-3">
-      <Text className={`mb-1 text-xs font-semibold ${flagged ? 'text-red-600' : 'text-gray-600'}`}>
+      <Text className={`mb-1 text-xs font-semibold ${flagged ? 'text-danger' : 'text-muted'}`}>
         {label}{flagged ? ' — please fix' : ''}
       </Text>
       <TouchableOpacity
         onPress={onPick}
         disabled={uploading}
-        className={`h-36 items-center justify-center overflow-hidden rounded-lg border border-dashed ${flagged ? 'border-red-400' : 'border-gray-400'}`}
+        className={`h-36 items-center justify-center overflow-hidden rounded-2xl border border-dashed bg-background ${flagged ? 'border-danger' : 'border-subtle'}`}
       >
         {uploading ? (
-          <ActivityIndicator />
+          <ActivityIndicator color={colors.primary.DEFAULT} />
         ) : url ? (
           <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
         ) : (
-          <Text className="text-sm text-gray-500">Tap to add photo</Text>
+          <View className="items-center gap-1">
+            <Ionicons name="camera-outline" size={28} color={colors.primary.DEFAULT} />
+            <Text className="text-sm font-medium text-muted">Tap to add photo</Text>
+          </View>
         )}
       </TouchableOpacity>
     </View>
@@ -274,8 +281,8 @@ export default function OnboardingScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center">
-        <ActivityIndicator />
+      <SafeAreaView className="flex-1 items-center justify-center bg-surface">
+        <ActivityIndicator size="large" color={colors.primary.DEFAULT} />
       </SafeAreaView>
     );
   }
@@ -293,42 +300,56 @@ export default function OnboardingScreen() {
     };
     const m = messages[status ?? 'submitted'];
     return (
-      <SafeAreaView className="flex-1 items-center justify-center px-8">
-        <Text className="mb-2 text-center text-2xl font-bold">{m.title}</Text>
-        <Text className="mb-8 text-center text-base text-gray-600">{m.body}</Text>
-        {error ? <Text className="mb-4 text-center text-sm text-red-600">{error}</Text> : null}
-        {status === 'approved' ? (
-          <TouchableOpacity className="w-full rounded-lg bg-black py-3" onPress={() => router.replace('/')}>
-            <Text className="text-center font-semibold text-white">Start delivering</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity className="w-full rounded-lg bg-black py-3" onPress={load}>
-            <Text className="text-center font-semibold text-white">Refresh status</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity className="mt-4" onPress={signOut}>
-          <Text className="text-sm text-gray-500">Log out</Text>
+      <SafeAreaView className="flex-1 items-center justify-center bg-background px-8">
+        <View className="mb-5 h-24 w-24 items-center justify-center rounded-full bg-primary-soft">
+          <Ionicons
+            name={status === 'approved' ? 'checkmark-circle' : status === 'rejected' || status === 'suspended' ? 'close-circle' : 'time'}
+            size={52}
+            color={status === 'rejected' || status === 'suspended' ? colors.danger.DEFAULT : status === 'approved' ? colors.success : colors.primary.DEFAULT}
+          />
+        </View>
+        <Text className="mb-2 text-center text-2xl font-extrabold text-ink">{m.title}</Text>
+        <Text className="mb-8 text-center text-base leading-6 text-muted">{m.body}</Text>
+        {error ? <Text className="mb-4 text-center text-sm text-danger">{error}</Text> : null}
+        <View className="w-full">
+          {status === 'approved' ? (
+            <Button label="Start delivering" onPress={() => router.replace('/')} />
+          ) : (
+            <Button label="Refresh status" onPress={load} />
+          )}
+        </View>
+        <TouchableOpacity className="mt-5" onPress={signOut}>
+          <Text className="text-sm font-medium text-muted">Log out</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1">
-      <ScrollView className="flex-1 px-6 pt-6" contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-        <Text className="mb-1 text-2xl font-bold">Complete your application</Text>
-        <Text className="mb-4 text-sm text-gray-500">Add your details and documents, then submit for review.</Text>
+    <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <View className="mb-5 rounded-b-[36px] bg-primary px-6 pb-8 pt-20">
+          <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
+            <Ionicons name="document-text" size={24} color={colors.surface} />
+          </View>
+          <Text className="text-2xl font-extrabold text-white">Complete your application</Text>
+          <Text className="mt-1 text-sm text-white/80">Add your details and documents, then submit for review.</Text>
+        </View>
 
+        <View className="px-4">
         {__DEV__ ? (
-          <TouchableOpacity className="mb-4 rounded-lg border border-dashed border-gray-400 py-2" onPress={fillTestData}>
-            <Text className="text-center text-sm font-semibold text-gray-600">Fill test data</Text>
+          <TouchableOpacity className="mb-4 rounded-2xl border border-dashed border-border py-2.5" onPress={fillTestData}>
+            <Text className="text-center text-sm font-semibold text-muted">Fill test data</Text>
           </TouchableOpacity>
         ) : null}
 
         {status === 'resubmission_required' ? (
-          <View className="mb-4 rounded-lg bg-orange-50 p-3">
-            <Text className="text-sm font-semibold text-orange-700">Please fix the highlighted items and submit again.</Text>
-            {data.resubmission_note ? <Text className="mt-1 text-sm text-orange-700">{data.resubmission_note}</Text> : null}
+          <View className="mb-4 flex-row gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4">
+            <Ionicons name="alert-circle" size={22} color={colors.danger.DEFAULT} />
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-danger">Please fix the highlighted items and submit again.</Text>
+              {data.resubmission_note ? <Text className="mt-1 text-sm text-danger">{data.resubmission_note}</Text> : null}
+            </View>
           </View>
         ) : null}
 
@@ -351,16 +372,10 @@ export default function OnboardingScreen() {
         </Section>
 
         <Section title="Vehicle">
-          <Text className={`mb-1 text-xs font-semibold ${fix.has('vehicle_type') ? 'text-red-600' : 'text-gray-600'}`}>Vehicle type</Text>
+          <Text className={`mb-1 text-xs font-semibold ${fix.has('vehicle_type') ? 'text-danger' : 'text-muted'}`}>Vehicle type</Text>
           <View className="mb-3 flex-row flex-wrap gap-2">
             {VEHICLE_TYPES.map((type) => (
-              <TouchableOpacity
-                key={type}
-                onPress={() => set('vehicle_type')(type)}
-                className={`rounded-full border px-4 py-2 ${draft.vehicle_type === type ? 'border-black bg-black' : 'border-gray-300'}`}
-              >
-                <Text className={`text-sm font-medium capitalize ${draft.vehicle_type === type ? 'text-white' : 'text-gray-700'}`}>{type}</Text>
-              </TouchableOpacity>
+              <Chip key={type} label={type} selected={draft.vehicle_type === type} onPress={() => set('vehicle_type')(type)} capitalize />
             ))}
           </View>
           {!isCycle && (
@@ -388,7 +403,7 @@ export default function OnboardingScreen() {
         )}
 
         <Section title="Bank details (for payouts)">
-          <Text className="mb-3 text-xs text-gray-500">Enter account number with IFSC, or a UPI ID.</Text>
+          <Text className="mb-3 text-xs text-muted">Enter account number with IFSC, or a UPI ID.</Text>
           <Input label="Account holder name" value={draft.bank_holder} onChange={set('bank_holder')} capitalize="words" flagged={fix.has('bank_details')} />
           <Input label="Account number" value={draft.bank_account_number} onChange={set('bank_account_number')} keyboardType="number-pad" flagged={fix.has('bank_details')} placeholder={data.bank?.account_number ?? 'Account number'} />
           <Input label="IFSC code" value={draft.bank_ifsc} onChange={set('bank_ifsc')} capitalize="characters" flagged={fix.has('bank_details')} />
@@ -396,17 +411,16 @@ export default function OnboardingScreen() {
           <Input label="UPI ID (optional)" value={draft.bank_upi} onChange={set('bank_upi')} flagged={fix.has('bank_details')} placeholder="name@bank" />
         </Section>
 
-        {error ? <Text className="mb-4 text-center text-sm text-red-600">{error}</Text> : null}
+        {error ? <Text className="mb-4 text-center text-sm text-danger">{error}</Text> : null}
 
-        <TouchableOpacity className="mb-3 rounded-lg border border-black py-3" disabled={saving} onPress={() => run(false)}>
-          <Text className="text-center font-semibold">Save draft</Text>
-        </TouchableOpacity>
-        <TouchableOpacity className="rounded-lg bg-black py-3" disabled={saving} onPress={() => run(true)}>
-          {saving ? <ActivityIndicator color="#fff" /> : <Text className="text-center font-semibold text-white">Submit for review</Text>}
-        </TouchableOpacity>
+        <View className="gap-3">
+          <Button label="Save draft" variant="outline" disabled={saving} onPress={() => run(false)} />
+          <Button label="Submit for review" loading={saving} onPress={() => run(true)} />
+        </View>
         <TouchableOpacity className="mt-6 items-center" onPress={signOut}>
-          <Text className="text-sm text-gray-500">Log out</Text>
+          <Text className="text-sm font-medium text-muted">Log out</Text>
         </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
