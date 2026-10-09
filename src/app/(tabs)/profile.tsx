@@ -10,6 +10,7 @@ import { signOutOfFirebase } from '@/lib/firebase';
 import { apiRequest, ApiError } from '@/lib/api';
 import { Button, Stat } from '@/components/ui';
 import { formatDate } from '@/lib/format';
+import { unregisterPush } from '@/lib/notifications';
 import { colors } from '@/theme';
 import type { PartnerProfile } from '@/types/onboarding';
 
@@ -95,7 +96,9 @@ export default function ProfileScreen() {
     }, [load]),
   );
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Needs the still-valid session, so it goes before logout(); a failure must not block logging out.
+    await unregisterPush().catch(() => {});
     signOutOfFirebase().catch(() => {});
     clearActiveOrder();
     logout();

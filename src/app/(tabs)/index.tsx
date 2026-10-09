@@ -17,6 +17,7 @@ import {
 } from '@/lib/deliveryApi';
 import { isFirebaseConfigured, signInToFirebase, watchOffers, writeTrackingLocation } from '@/lib/firebase';
 import { useLocationWatcher } from '@/hooks/useLocationWatcher';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useRouteTracking } from '@/hooks/useRouteTracking';
 import { useNavigationProgress } from '@/hooks/useNavigationProgress';
 import { ApiError } from '@/lib/api';
@@ -36,6 +37,9 @@ export default function HomeScreen() {
   const { userId } = useSessionStore();
   const { activeOrder, acceptOrder, setActiveOrder, setStage, clearActiveOrder } = useDeliveryStore();
   const { testMode, testLocation, setTestMode, setTestLocation } = useLocationTestStore();
+
+  // Offers also arrive as push notifications, so they reach a closed or locked phone.
+  usePushNotifications(Boolean(userId));
 
   // Source of truth for "do I have an active delivery" is the server, not
   // any locally-persisted state (see store/delivery.ts) - fetched fresh on
