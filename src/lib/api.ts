@@ -12,7 +12,10 @@ export class ApiError extends Error {
 }
 
 async function rawRequest(path: string, method: string, body?: unknown, token?: string) {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Accept-Language': Intl.DateTimeFormat().resolvedOptions().locale || 'en',
+  };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(`${BASE_URL}${path}`, {
