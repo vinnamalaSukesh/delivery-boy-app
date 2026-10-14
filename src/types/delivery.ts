@@ -82,6 +82,10 @@ export interface ActiveDelivery {
   pickup: { lat: number; lng: number; address: string | null };
   drop: { lat: number | null; lng: number | null; address: string | null };
   stage: ActiveDeliveryStage;
+  // Who to call at the drop - the buyer or someone they named (e.g. a gift receiver).
+  // Only sent by the active-order endpoint, so absent right after accepting and on old orders.
+  contact_name?: string | null;
+  contact_phone?: string | null;
 }
 
 export interface AcceptOfferResponse {

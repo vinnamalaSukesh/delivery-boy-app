@@ -222,6 +222,10 @@ export default function HomeScreen() {
       await acceptOffer(offer.order_id);
       acceptOrder(offer);
       setOffer(null);
+      // The offer doesn't carry the customer's contact; pick it up from the server now that it's ours.
+      getActiveOrder()
+        .then(({ active_order }) => { if (active_order) setActiveOrder(active_order); })
+        .catch(() => {});
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to accept order');
     } finally {
@@ -388,7 +392,19 @@ export default function HomeScreen() {
                 >
                   <Ionicons name="open-outline" size={20} color={colors.ink} />
                 </Pressable>
+                {activeOrder.contact_phone ? (
+                  <Pressable
+                    className="items-center justify-center rounded-2xl border border-border px-4 active:opacity-80"
+                    accessibilityLabel={`Call ${activeOrder.contact_name || 'customer'}`}
+                    onPress={() => Linking.openURL(`tel:${activeOrder.contact_phone}`).catch(() => {})}
+                  >
+                    <Ionicons name="call" size={20} color={colors.success} />
+                  </Pressable>
+                ) : null}
               </View>
+              {activeOrder.contact_name ? (
+                <Text className="text-xs text-muted">Deliver to: {activeOrder.contact_name}</Text>
+              ) : null}
 
               {error ? <Text className="text-sm text-danger">{error}</Text> : null}
 

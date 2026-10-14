@@ -1,7 +1,7 @@
 import { useSessionStore } from '@/store/session';
 import type { RefreshTokenResponse } from '@/types/auth';
 
-export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://api.deliverytemplate.shop';
 
 export class ApiError extends Error {
   status: number;
