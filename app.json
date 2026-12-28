@@ -30,9 +30,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/logo.png",
-          "imageWidth": 76
+          "backgroundColor": "#0D0D10",
+          "image": "./assets/bg.jpeg",
+          "resizeMode": "cover",
+          "ios": {
+            "enableFullScreenImage_legacy": true
+          }
         }
       ],
       "expo-secure-store",
@@ -69,6 +72,9 @@
         "projectId": "8589cba4-6c9e-42c5-9be7-65acec615562"
       }
     },
-    "owner": "sukeshv19"
+    "owner": "sukeshv19",
+    "ios": {
+      "bundleIdentifier": "com.sukesh.deliverypartner"
+    }
   }
 }

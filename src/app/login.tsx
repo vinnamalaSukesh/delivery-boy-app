@@ -121,7 +121,7 @@ export default function LoginScreen() {
               maxLength={6}
               value={otp}
               onChangeText={setOtp}
-              placeholder="Enter OTP"
+              placeholder="Enter 123456"
             />
             <Button label="Verify & continue" loading={loading} disabled={otp.length < 4} onPress={verifyOtp} />
             <TouchableOpacity onPress={() => setStep('PHONE')}>
